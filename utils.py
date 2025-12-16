@@ -29,7 +29,6 @@ def prep_x(x, to_numeric=None, to_factor=None, default=5):
     x = x.copy() if isinstance(x, pd.DataFrame) else pd.DataFrame(x)
     
     # Identify column types
-    cols = x.columns
     idx_char = x.select_dtypes(include=['object', 'string']).columns
     idx_bool = x.select_dtypes(include=['bool']).columns
     idx_int = x.select_dtypes(include=['int', 'int64', 'int32']).columns
@@ -68,14 +67,14 @@ def prep_x(x, to_numeric=None, to_factor=None, default=5):
 
         # Apply Numeric conversions
         if detected_numeric:
-            warnings.warn('Recoding integers with more than 5 unique values as numeric. '
+            warnings.warn(f'Recoding integers with more than {default} unique values as numeric. '
                           'To override, explicitly code these variables as categories.')
             for col in detected_numeric:
                 x[col] = pd.to_numeric(x[col])
 
         # Apply Factor conversions
         if detected_factor:
-            warnings.warn('Recoding integers with fewer than 6 unique values as ordered categories. '
+            warnings.warn(f'Recoding integers with fewer than {default + 1} unique values as ordered categories. '
                           'To override, explicitly code these variables as numeric.')
             for col in detected_factor:
                 # Create ordered categorical
