@@ -4,6 +4,8 @@ from scipy import sparse
 from joblib import Parallel, delayed
 from pygam import LinearGAM, s
 import warnings
+from sklearn.base import BaseEstimator, TransformerMixin
+from sklearn.decomposition import PCA
 
 def prep_x(x, to_numeric=None, to_factor=None, default=5):
     """
@@ -275,3 +277,51 @@ def sparsify(emap, A0, parallel=True, n_jobs=-1):
         out = sparse.vstack(results)
 
     return out
+
+# Coming up with something to encode data so that we can order stuff like ranger
+class OrderEncoder(BaseEstimator, TransformerMixin):
+    def __init__(self, column_names, task = 'classification'):
+        self.column_names = column_names
+        self.task = task
+        self.mappings_ = {}
+        self.global_fallback_ = {}
+    
+    def fit(self, X, y):
+        X_df = pd.DataFrame(X)
+        y_ser = pd.Series(y)
+        unique_classes = np.unique(y_ser)
+
+        for col in self.column_names:
+            df = pd.DataFrame({col: X_df[col], 'target': y_ser})
+
+            if self.task == 'regression':
+                order_map = df.groupby(col)['target'].mean().sort_values().index
+                self.global_fallback_[col] = len(order_map)/2
+
+            elif self.task == 'classification' and len(unique_classes) > 2:
+                second_class = unique_classes[1]
+                order_map = (df.groupby(col)['target']
+                             .apply(lambda x: (x == second_class).mean()
+                                    .sort_values().index))
+                self.global_fallback_[col] = len(order_map)/2
+
+            elif self.task == 'classification' and len(unique_classes) > 2:
+                contingency_table = pd.crosstab(df[col], df['target'])
+                prob_table = contingency_table.div(contingency_table.sum(axis = 1))
+
+                prob_table = prob_table.fillna(0)
+
+                pca = PCA(n_components=1)
+                pc1_values = pca.fit_transform(prob_table)
+                order_series = pd.Series(pc1_values.flatten(), index=prob_table.index)
+                order_map = order_series.sort_values().index
+                self.global_fallback_[col] = len(order_map) / 2
+
+            self.mappings_[col] = {cat: i for i, cat in enumerate(order_map, 1)}
+
+        return self
+    
+    def transform(self, X):
+        X_copy = pd.DataFrame(X).copy()
+        for col in self.column_names:
+            X_copy[col] = X_copy[col].map(self.mappings_[col]).fillna(self.global_fallback_[col])
