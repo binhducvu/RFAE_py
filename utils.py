@@ -18,9 +18,10 @@ def prep_x(x, to_numeric=None, to_factor=None, default=5):
     to_numeric : list, optional
         List of column names to force convert to numeric.
     to_factor : list, optional
-        List of column names to force convert to factor (categorical).
+        List of column names to force convert to categorical.
     default : int
-        Threshold for unique values to decide between numeric and factor for integers.
+        Threshold for unique values to decide between numeric and factor for integers - 
+        equal or less values than this default will cause the integer to be converted into a category
         
     Returns
     -------
@@ -99,10 +100,10 @@ def post_x(x, meta, round_vals=True):
     x : pd.DataFrame or np.ndarray
         Input data.
     meta : dict
-        Metadata dictionary containing 'input_class', 'levels', and 'metadata' (DataFrame).
-        The 'metadata' df inside `meta` must contain columns: ['variable', 'class', 'decimals'].
+        - Metadata dictionary containing 'input_class', 'levels', and 'metadata' (DataFrame).
+        - The 'metadata' df inside `meta` must contain columns: ['variable', 'class', 'decimals'].
     round_vals : bool
-        Round continuous variables?
+        Bool dictacting whether to round continuous variables in output data.
         
     Returns
     -------
@@ -165,7 +166,7 @@ def post_x(x, meta, round_vals=True):
                 # If it came back as string/obj, try converting
                 x[col] = pd.to_numeric(x[col]).astype(int)
 
-    # Export format handling
+    # Export 
     if 'pd.DataFrame' in input_class or 'tbl_df' in input_class:
         return x
     elif 'matrix' in input_class or 'np.ndarray' in input_class:
@@ -176,11 +177,12 @@ def post_x(x, meta, round_vals=True):
 
 def sparsify(emap, A0, parallel=True, n_jobs=-1):
     """
-    Apply adaptive sparsity thresholds.
+    Apply adaptive sparsity thresholds to match the relative sparsity of the original
+    adjacency matrix.
     
     Parameters
     ----------
-    emap : dict
+    emap : Embeddings object
         Contains 'z', 'lambda', 'v', 'd' (degrees), 'A' (adjacency).
     A0 : scipy.sparse.csr_matrix
         Adjacency matrix for test samples.
@@ -279,6 +281,7 @@ def sparsify(emap, A0, parallel=True, n_jobs=-1):
     return out
 
 # Coming up with something to encode data so that we can order stuff like ranger
+# But strictly speaking, we don't need this, just that one-hot-encoding will make things slower
 class OrderEncoder(BaseEstimator, TransformerMixin):
     def __init__(self, column_names, task = 'classification'):
         self.column_names = column_names
