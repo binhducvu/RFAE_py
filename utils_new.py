@@ -52,11 +52,10 @@ def prep_x(x, default=5,  preprocessing_meta = None):
 
     if is_test:
         to_numeric = preprocessing_meta['to_numeric']
-        to_categorical = preprocessing_meta['to_categorical']
-        
+        to_categorical = preprocessing_meta['to_categorical']    
     else:
         if len(idx_numeric) > 0:
-            to_numeric = idx_numeric[x[idx_numeric].nunique() > default].tolist()
+            to_numeric = idx_numeric[x[idx_numeric].nunique() >= default].tolist()
             to_categorical = idx_numeric[x[idx_numeric].nunique() < default].tolist()
         
     if to_numeric:
